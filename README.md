@@ -5,7 +5,7 @@ A GNOME Shell extension that shows your Claude plan limits in the top bar: the 5
 ![Card](screenshot.png)
 
 - Top bar shows `session% · weekly%` used, with an icon that turns amber or red at the warning and critical lines the API reports (75% and 90% by default).
-- Hover the indicator to open the card. It closes when the pointer leaves; clicking also toggles it.
+- Click the indicator to open the card. Click it again, click elsewhere or press Escape to close it.
 - Desktop notification when a limit crosses the warning or critical line, and when it resets. The bell in the card mutes them.
 - Refreshes every 60 seconds. If a refresh fails, the card keeps the last numbers and marks them as cached.
 

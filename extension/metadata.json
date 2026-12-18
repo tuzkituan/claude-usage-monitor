@@ -1,7 +1,7 @@
 {
   "uuid": "claude-usage@tuzkituan",
   "name": "Claude Usage Monitor",
-  "description": "Shows your Claude plan limits (5-hour, weekly and per model) in the top bar, with a hover card, reset countdowns and low-limit alerts. Needs Claude Code signed in with a Claude account.",
+  "description": "Shows your Claude plan limits (5-hour, weekly and per model) in the top bar, with a usage card, reset countdowns and low-limit alerts. Needs Claude Code signed in with a Claude account.",
   "shell-version": ["45", "46", "47", "48", "49", "50"],
   "version-name": "0.1.0",
   "url": "https://github.com/tuzkituan/claude-usage-monitor"

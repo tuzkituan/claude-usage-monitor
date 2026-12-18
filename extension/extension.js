@@ -1,6 +1,6 @@
 /* Claude Usage Monitor: Claude plan limits (5-hour, weekly, per model) in the
- * GNOME top bar, with a hover card. Reads Claude Code's OAuth token and asks
- * the same endpoint that Claude Code's /usage uses.
+ * GNOME top bar, with a card that opens on click. Reads Claude Code's OAuth
+ * token and asks the same endpoint that Claude Code's /usage uses.
  */
 
 import Clutter from 'gi://Clutter';
@@ -18,7 +18,6 @@ import * as Usage from './usage.js';
 
 const USAGE_URL = 'https://api.anthropic.com/api/oauth/usage';
 const REFRESH_SECONDS = 60;
-const HOVER_POLL_MS = 150;
 const BAR_WIDTH = 140;
 const SEVERITIES = ['ok', 'warn', 'crit'];
 
@@ -62,13 +61,10 @@ function vbox(params) {
     return box;
 }
 
-function pointerInside(actor, pad) {
-    if (!actor?.visible)
-        return false;
-    const [px, py] = global.get_pointer();
+function inside(actor, x, y) {
     const [ax, ay] = actor.get_transformed_position();
     const [aw, ah] = actor.get_transformed_size();
-    return px >= ax - pad.l && px <= ax + aw + pad.r && py >= ay - pad.t && py <= ay + ah + pad.b;
+    return x >= ax && x <= ax + aw && y >= ay && y <= ay + ah;
 }
 
 const ClaudeUsageIndicator = GObject.registerClass(
@@ -95,10 +91,6 @@ class ClaudeUsageIndicator extends PanelMenu.Button {
         this._buildPanel();
         this._buildCard();
 
-        this.connect('enter-event', () => {
-            this._openCard();
-            return Clutter.EVENT_PROPAGATE;
-        });
         this.connect('button-press-event', () => {
             if (this._cardOpen)
                 this._closeCard();
@@ -194,26 +186,26 @@ class ClaudeUsageIndicator extends PanelMenu.Button {
         this._placeCard();
         this.add_style_pseudo_class('active');
 
-        // The card is not modal, so watch the pointer to close it on leave.
-        let outside = 0;
-        this._hoverId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, HOVER_POLL_MS, () => {
-            if (pointerInside(this, {l: 8, r: 8, t: 4, b: 24}) ||
-                pointerInside(this._card, {l: 8, r: 8, t: 12, b: 8})) {
-                outside = 0;
-                return GLib.SOURCE_CONTINUE;
+        // The card is not modal, so close it on a click or Escape elsewhere.
+        this._captureId = global.stage.connect('captured-event', (_stage, event) => {
+            const type = event.type();
+            if (type === Clutter.EventType.KEY_PRESS && event.get_key_symbol() === Clutter.KEY_Escape) {
+                this._closeCard();
+                return Clutter.EVENT_STOP;
             }
-            if (++outside < 2)
-                return GLib.SOURCE_CONTINUE;
-            this._hoverId = 0;
-            this._closeCard();
-            return GLib.SOURCE_REMOVE;
+            if (type !== Clutter.EventType.BUTTON_PRESS && type !== Clutter.EventType.TOUCH_BEGIN)
+                return Clutter.EVENT_PROPAGATE;
+            const [x, y] = event.get_coords();
+            if (!inside(this, x, y) && !inside(this._card, x, y))
+                this._closeCard();
+            return Clutter.EVENT_PROPAGATE;
         });
     }
 
     _closeCard() {
-        if (this._hoverId) {
-            GLib.source_remove(this._hoverId);
-            this._hoverId = 0;
+        if (this._captureId) {
+            global.stage.disconnect(this._captureId);
+            this._captureId = 0;
         }
         this.remove_style_pseudo_class('active');
         if (this._cardOpen) {
@@ -224,12 +216,14 @@ class ClaudeUsageIndicator extends PanelMenu.Button {
 
     // Centres the card under the indicator, kept inside the monitor.
     _placeCard() {
-        const [px, py] = this.get_transformed_position();
-        const [pw, ph] = this.get_transformed_size();
+        const [px] = this.get_transformed_position();
+        const [pw] = this.get_transformed_size();
+        const [, panelY] = Main.layoutManager.panelBox.get_transformed_position();
+        const [, panelH] = Main.layoutManager.panelBox.get_transformed_size();
         const monitor = Main.layoutManager.findMonitorForActor(this) ?? Main.layoutManager.primaryMonitor;
         const [, width] = this._card.get_preferred_width(-1);
         const x = Math.min(Math.max(px + pw / 2 - width / 2, monitor.x + 8), monitor.x + monitor.width - width - 8);
-        this._card.set_position(Math.round(x), Math.round(py + ph + 6));
+        this._card.set_position(Math.round(x), Math.round(panelY + panelH + 8));
     }
 
     _refresh() {
